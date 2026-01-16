@@ -1,0 +1,500 @@
+---
+title: "Predicting Mortality in Heart Failure Patients"
+output: html_document
+date: "2025-05-07"
+---
+Load and Explore the Data
+```{r}
+# Load necessary packages
+library(tidyverse)
+library(survival)
+library(survminer)
+
+# Load your dataset
+df <- read.csv("heart_failure_clinical_records_dataset.csv")
+
+# Preview the data
+str(df)
+summary(df)
+```
+
+Data Cleaning
+```{r}
+# Convert binary variables to factors for clarity
+df <- df %>%
+  mutate(across(c(anaemia, diabetes, high_blood_pressure, sex, smoking), as.factor))
+
+# Check for missing values
+colSums(is.na(df))
+
+# Check variable types
+str(df)
+```
+
+Exploratory Data Analysis
+```{r}
+# Summary statistics
+summary(df)
+
+# Histograms of numeric features
+df %>%
+  select_if(is.numeric) %>%
+  gather() %>%
+  ggplot(aes(value)) +
+  facet_wrap(~ key, scales = "free") +
+  geom_histogram(bins = 30, fill = "steelblue", color = "white")
+
+# Death event proportion
+table(df$DEATH_EVENT)
+prop.table(table(df$DEATH_EVENT))
+
+```
+Cohort Characteristics
+```{r}
+library(dplyr)
+library(tidyr)
+
+# Select categorical variables (factors, characters, logicals, or with ≤10 unique values)
+cat_vars <- df %>%
+  select(where(~ is.factor(.) | is.character(.) | is.logical(.) | n_distinct(.) <= 10))
+
+# Convert to long format with count and proportion tables
+output <- purrr::map_dfr(names(cat_vars), function(var) {
+  counts <- table(df[[var]])
+  props <- prop.table(counts)
+  data.frame(
+    Variable = var,
+    Level = names(counts),
+    Count = as.vector(counts),
+    Proportion = round(as.vector(props), 3)
+  )
+})
+
+print(output)
+```
+
+Survival Analysis Setup
+```{r}
+library(survival)
+library(survminer)
+
+# Create the Surv object
+km_fit <- survfit(Surv(time, DEATH_EVENT) ~ 1, data = df)
+
+# Kaplan–Meier survival curve for the full sample
+ggsurvplot(km_fit, data = df, 
+           censor = TRUE, 
+           xlab = "Time (Days)", 
+           ylab = "Survival Probability", 
+           title = "Kaplan-Meier Curve: All Patients", 
+           break.time.by = 50, legend = "none", 
+           risk.table = TRUE, 
+           risk.table.title = "Number at Risk", 
+           risk.table.y.text.col = TRUE, 
+           risk.table.height = 0.25, 
+           ggtheme = theme_bw())
+
+summary(km_fit)
+```
+Kaplan-Meier by Sex
+```{r}
+km_sex <- survfit(Surv(time, DEATH_EVENT) ~ sex, data = df)
+ggsurvplot(km_sex, data = df, 
+           censor = TRUE, 
+           xlab = "Time (Days)", 
+           ylab = "Survival Probability", 
+           title = "Kaplan-Meier Curve: All Patients", 
+           break.time.by = 50, legend = "none", 
+           risk.table = TRUE, 
+           risk.table.title = "Number at Risk", 
+           risk.table.y.text.col = TRUE, 
+           risk.table.height = 0.25, 
+           ggtheme = theme_bw())
+
+logrank_sex <- survdiff(Surv(time, DEATH_EVENT) ~ sex, data = df)
+logrank_sex
+```
+Kaplan-Meier by Smoking 
+```{r}
+km_smoke <- survfit(Surv(time, DEATH_EVENT) ~ smoking, data = df)
+ggsurvplot(km_smoke, data = df, 
+           censor = TRUE, 
+           xlab = "Time (Days)", 
+           ylab = "Survival Probability", 
+           title = "Kaplan-Meier Curve: All Patients", 
+           break.time.by = 50, legend = "none", 
+           risk.table = TRUE, 
+           risk.table.title = "Number at Risk", 
+           risk.table.y.text.col = TRUE, 
+           risk.table.height = 0.25, 
+           ggtheme = theme_bw())
+
+logrank_smoking <- survdiff(Surv(time, DEATH_EVENT) ~ smoking, data = df)
+logrank_smoking
+```
+
+Kaplan-Meier by Anemia
+```{r}
+km_anemia <- survfit(Surv(time, DEATH_EVENT) ~ anaemia, data = df)
+ggsurvplot(km_anemia, data = df, 
+           censor = TRUE, 
+           xlab = "Time (Days)", 
+           ylab = "Survival Probability", 
+           title = "Kaplan-Meier Curve: All Patients", 
+           break.time.by = 50, legend = "none", 
+           risk.table = TRUE, 
+           risk.table.title = "Number at Risk", 
+           risk.table.y.text.col = TRUE, 
+           risk.table.height = 0.25, 
+           ggtheme = theme_bw())
+
+logrank_anemia <- survdiff(Surv(time, DEATH_EVENT) ~ anaemia, data = df)
+logrank_anemia
+```
+Kaplan-Meier by Diabetes
+```{r}
+km_diabetes <- survfit(Surv(time, DEATH_EVENT) ~ diabetes, data = df)
+ggsurvplot(km_diabetes, data = df, 
+           censor = TRUE, 
+           xlab = "Time (Days)", 
+           ylab = "Survival Probability", 
+           title = "Kaplan-Meier Curve: All Patients", 
+           break.time.by = 50, legend = "none", 
+           risk.table = TRUE, 
+           risk.table.title = "Number at Risk", 
+           risk.table.y.text.col = TRUE, 
+           risk.table.height = 0.25, 
+           ggtheme = theme_bw())
+
+logrank_diabetes <- survdiff(Surv(time, DEATH_EVENT) ~ diabetes, data = df)
+logrank_diabetes
+```
+Kaplan-Meier by High Blood Pressure
+```{r}
+km_high_bp <- survfit(Surv(time, DEATH_EVENT) ~ high_blood_pressure, data = df)
+ggsurvplot(km_high_bp, data = df, 
+           censor = TRUE, 
+           xlab = "Time (Days)", 
+           ylab = "Survival Probability", 
+           title = "Kaplan-Meier Curve: All Patients", 
+           break.time.by = 50, legend = "none", 
+           risk.table = TRUE, 
+           risk.table.title = "Number at Risk", 
+           risk.table.y.text.col = TRUE, 
+           risk.table.height = 0.25, 
+           ggtheme = theme_bw())
+
+logrank_high_bp <- survdiff(Surv(time, DEATH_EVENT) ~ high_blood_pressure, data = df)
+logrank_high_bp
+```
+Kaplan-Meier of Ejection Fraction as categorical 
+```{r}
+df$EF_group <- cut(df$ejection_fraction,
+                   breaks = c(0, 39, 49, Inf),
+                   labels = c("Reduced", "Mid-range", "Preserved"))
+km_EF <- survfit(Surv(time, DEATH_EVENT) ~ EF_group, data = df)
+ggsurvplot(km_EF, data = df, 
+           censor = TRUE, 
+           xlab = "Time (Days)", 
+           ylab = "Survival Probability", 
+           title = "Kaplan-Meier Curve: All Patients", 
+           break.time.by = 50, legend = "none", 
+           risk.table = TRUE, 
+           risk.table.title = "Number at Risk", 
+           risk.table.y.text.col = TRUE, 
+           risk.table.height = 0.25, 
+           ggtheme = theme_bw())
+
+logrank_EF <- survdiff(Surv(time, DEATH_EVENT) ~ EF_group, data = df)
+logrank_EF
+```
+Kaplan-Meier by Creatinine Grouped
+```{r}
+df$creatinine_group <- ifelse(df$serum_creatinine > 1.3, "High", "Normal")
+
+km_creatinine <- survfit(Surv(time, DEATH_EVENT) ~ creatinine_group, data = df)
+ggsurvplot(km_creatinine, data = df, 
+           censor = TRUE, 
+           xlab = "Time (Days)", 
+           ylab = "Survival Probability", 
+           title = "Kaplan-Meier Curve: All Patients", 
+           break.time.by = 50, legend = "none", 
+           risk.table = TRUE, 
+           risk.table.title = "Number at Risk", 
+           risk.table.y.text.col = TRUE, 
+           risk.table.height = 0.25, 
+           ggtheme = theme_bw())
+
+logrank_creatinine <- survdiff(Surv(time, DEATH_EVENT) ~ creatinine_group, data = df)
+logrank_creatinine
+```
+Kaplan-Meier of Sodium as categorical
+```{r}
+df$sodium_group <- ifelse(df$serum_sodium < 135, "Low", "Normal")
+
+km_sodium <- survfit(Surv(time, DEATH_EVENT) ~ sodium_group, data = df)
+ggsurvplot(km_sodium, data = df, 
+           censor = TRUE, 
+           xlab = "Time (Days)", 
+           ylab = "Survival Probability", 
+           title = "Kaplan-Meier Curve: All Patients", 
+           break.time.by = 50, legend = "none", 
+           risk.table = TRUE, 
+           risk.table.title = "Number at Risk", 
+           risk.table.y.text.col = TRUE, 
+           risk.table.height = 0.25, 
+           ggtheme = theme_bw())
+
+logrank_sodium <- survdiff(Surv(time, DEATH_EVENT) ~ sodium_group, data = df)
+logrank_sodium
+```
+Kaplan-Meier of CPK as categorical
+```{r}
+df$cpk_group <- ifelse(df$creatinine_phosphokinase > 200, "High", "Normal")
+
+km_cpk <- survfit(Surv(time, DEATH_EVENT) ~ cpk_group, data = df)
+ggsurvplot(km_cpk, data = df, 
+           censor = TRUE, 
+           xlab = "Time (Days)", 
+           ylab = "Survival Probability", 
+           title = "Kaplan-Meier Curve: All Patients", 
+           break.time.by = 50, legend = "none", 
+           risk.table = TRUE, 
+           risk.table.title = "Number at Risk", 
+           risk.table.y.text.col = TRUE, 
+           risk.table.height = 0.25, 
+           ggtheme = theme_bw())
+
+logrank_cpk <- survdiff(Surv(time, DEATH_EVENT) ~ cpk_group, data = df)
+logrank_cpk
+```
+
+Kaplan-Meier of Platelets as categorical
+```{r}
+df$platelet_group <- cut(df$platelets,
+                         breaks = c(0, 150000, 450000, Inf),
+                         labels = c("Low", "Normal", "High"))
+
+km_platelet <- survfit(Surv(time, DEATH_EVENT) ~ platelet_group, data = df)
+ggsurvplot(km_platelet, data = df, 
+           censor = TRUE, 
+           xlab = "Time (Days)", 
+           ylab = "Survival Probability", 
+           title = "Kaplan-Meier Curve: All Patients", 
+           break.time.by = 50, legend = "none", 
+           risk.table = TRUE, 
+           risk.table.title = "Number at Risk", 
+           risk.table.y.text.col = TRUE, 
+           risk.table.height = 0.25, 
+           ggtheme = theme_bw())
+
+logrank_platelet <- survdiff(Surv(time, DEATH_EVENT) ~ platelet_group, data = df)
+logrank_platelet
+```
+
+Kaplan-Meier of Age as categorical
+```{r}
+df$age_group <- ifelse(df$age < 65, "Under 65", "65 and older")
+
+km_gage <- survfit(Surv(time, DEATH_EVENT) ~ age_group, data = df)
+ggsurvplot(km_gage, data = df, 
+           censor = TRUE, 
+           xlab = "Time (Days)", 
+           ylab = "Survival Probability", 
+           title = "Kaplan-Meier Curve: All Patients", 
+           break.time.by = 50, legend = "none", 
+           risk.table = TRUE, 
+           risk.table.title = "Number at Risk", 
+           risk.table.y.text.col = TRUE, 
+           risk.table.height = 0.25, 
+           ggtheme = theme_bw())
+
+logrank_gage <- survdiff(Surv(time, DEATH_EVENT) ~ age_group, data = df)
+logrank_gage
+```
+All significant Kaplan Meier Plots
+```{r}
+library(survival)
+library(survminer)
+
+# Create individual KM plots without printing them
+p1 <- ggsurvplot(survfit(Surv(time, DEATH_EVENT) ~ high_blood_pressure, data = df), 
+                 data = df, censor = TRUE, xlab = "Time (Days)", 
+                 ylab = "Survival Probability", title = "High Blood Pressure", 
+                 break.time.by = 50, legend = "none", risk.table = TRUE, 
+                 risk.table.title = "Number at Risk", risk.table.y.text.col = TRUE, 
+                 risk.table.height = 0.25, ggtheme = theme_bw())
+
+p2 <- ggsurvplot(survfit(Surv(time, DEATH_EVENT) ~ EF_group, data = df), 
+                 data = df, censor = TRUE, xlab = "Time (Days)", 
+                 ylab = "Survival Probability", title = "Ejection Fraction", 
+                 break.time.by = 50, legend = "none", risk.table = TRUE, 
+                 risk.table.title = "Number at Risk", risk.table.y.text.col = TRUE, 
+                 risk.table.height = 0.25, ggtheme = theme_bw())
+
+p3 <- ggsurvplot(survfit(Surv(time, DEATH_EVENT) ~ creatinine_group, data = df), 
+                 data = df, censor = TRUE, xlab = "Time (Days)", 
+                 ylab = "Survival Probability", title = "Creatinine Level", 
+                 break.time.by = 50, legend = "none", risk.table = TRUE, 
+                 risk.table.title = "Number at Risk", risk.table.y.text.col = TRUE, 
+                 risk.table.height = 0.25, ggtheme = theme_bw())
+
+p4 <- ggsurvplot(survfit(Surv(time, DEATH_EVENT) ~ sodium_group, data = df), 
+                 data = df, censor = TRUE, xlab = "Time (Days)", 
+                 ylab = "Survival Probability", title = "Sodium Level", 
+                 break.time.by = 50, legend = "none", risk.table = TRUE, 
+                 risk.table.title = "Number at Risk", risk.table.y.text.col = TRUE, 
+                 risk.table.height = 0.25, ggtheme = theme_bw())
+
+p5 <- ggsurvplot(survfit(Surv(time, DEATH_EVENT) ~ age_group, data = df), 
+                 data = df, censor = TRUE, xlab = "Time (Days)", 
+                 ylab = "Survival Probability", title = "Age Group", 
+                 break.time.by = 50, legend = "none", risk.table = TRUE, 
+                 risk.table.title = "Number at Risk", risk.table.y.text.col = TRUE, 
+                 risk.table.height = 0.25, ggtheme = theme_bw())
+
+library(patchwork)
+library(patchwork)
+(p1$plot + p2$plot + p3$plot) /
+(p4$plot + p5$plot)
+
+```
+
+
+Univariable Cox Propotional Modeling 
+```{r}
+# Load necessary library
+library(survival)
+
+# Define variables to include (excluding time and event columns)
+vars <- setdiff(names(df), c("time", "DEATH_EVENT"))
+
+# Create a dataframe to store results
+univ_results <- data.frame(
+  Variable = character(),
+  HR = numeric(),
+  CI_lower = numeric(),
+  CI_upper = numeric(),
+  p_value = numeric(),
+  stringsAsFactors = FALSE
+)
+
+# Loop through variables and collect results
+for (var in vars) {
+  f <- as.formula(paste("Surv(time, DEATH_EVENT) ~", var))
+  model <- coxph(f, data = df)
+  s <- summary(model)
+  
+  # Extract values
+  HR <- s$coefficients[,"exp(coef)"]
+  CI <- s$conf.int[,c("lower .95", "upper .95")]
+  p <- s$coefficients[,"Pr(>|z|)"]
+  
+  univ_results <- rbind(univ_results, data.frame(
+    Variable = var,
+    HR = HR,
+    CI_lower = CI[1],
+    CI_upper = CI[2],
+    p_value = p
+  ))
+}
+
+# View the results
+print(univ_results)
+```
+
+Multivariable Cox Model
+```{r}
+library(survival)
+
+cox_multi <- coxph(Surv(time, DEATH_EVENT) ~ 
+                     age + 
+                     ejection_fraction + 
+                     high_blood_pressure + 
+                     serum_creatinine + 
+                     serum_sodium + 
+                     anaemia + 
+                     sex,
+                   data = df)
+summary(cox_multi)
+
+library(gtsummary)
+tbl_regression(cox_multi,
+               exponentiate = TRUE,
+               conf.level = 0.95)  
+```
+
+Checking propotional hazard assumption
+```{r}
+library(survival)
+
+test.ph <- cox.zph(cox_multi)
+test.ph
+
+# Number of variables + 1 (for GLOBAL test)
+n_vars <- length(test.ph$table) - 1 
+
+dev.new(width = 10, height = 8)  # adjust size as needed
+par(mfrow = c(2,2))
+plot(test.ph)
+```
+Rerunning Multi Cox model with EJ Fraction grouped
+```{r}
+cox_grouped <- coxph(Surv(time, DEATH_EVENT) ~ 
+                     age + 
+                     EF_group + 
+                     high_blood_pressure + 
+                     serum_creatinine + 
+                     serum_sodium + 
+                     anaemia + 
+                     sex,
+                   data = df)
+summary(cox_grouped)
+
+library(gtsummary)
+tbl_regression(cox_grouped,
+               exponentiate = TRUE,
+               conf.level = 0.95)  
+
+test.ph1 <- cox.zph(cox_grouped)
+test.ph1
+```
+
+Bootstrap Validation
+```{r}
+library(rms)
+dd <- datadist(df)
+options(datadist = "dd")
+
+cox_model_rms <- cph(Surv(time, DEATH_EVENT) ~ age + EF_group + high_blood_pressure +
+                       serum_creatinine + serum_sodium + anaemia + sex,
+                     data = df, x = TRUE, y = TRUE, surv = TRUE)
+
+validate(cox_model_rms, method = "boot", B = 100)  # B = number of bootstrap samples
+```
+
+
+```{r}
+library(timeROC)
+
+# Generate linear predictor from your model
+lp <- predict(cox_grouped, type = "lp")
+
+# Time-dependent ROC at 100, 150, and 200 days
+time_roc <- timeROC(T = df$time,
+                    delta = df$DEATH_EVENT,
+                    marker = lp,
+                    cause = 1,
+                    times = c(100, 150, 200),
+                    iid = TRUE)
+
+plot(time_roc, time = 150, col = "blue", title = TRUE)
+```
+
+
+```{r}
+surv_fit <- survfit(cox_model_rms)
+cal <- calibrate(cox_model_rms, method = "boot", u = 150, m = 50, B = 100)
+plot(cal)
+```
+
